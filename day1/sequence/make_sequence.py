@@ -4,10 +4,10 @@ Writes the stage's files (stages/sequence/README.md) into a work folder:
   sequence.seq   one Pulseq file; its ADC events split into equal volumes, one volume after the other
   bvals, bvecs   FSL format, one column per volume
 
-The volumes are our level 1 exports (Pulseq hands-on, level1_beginner notebook, run in Colab at
-milestones 1 and 2), each one full TR:
-  level1/my_dwepi_M1.seq   b = 0
-  level1/my_dwepi_M2.seq   b = 500 s/mm², along x
+The volumes are our level 1 exports, each one full TR, written by our filled-in level 1 notebook
+(../pulseq/notebooks/level1_beginner_team18.ipynb, run in Colab):
+  level1/my_dwepi_M1.seq   b = 0                    MILESTONE = 1
+  level1/my_dwepi_M2.seq   b = 500 s/mm², along x   MILESTONE = 2, the notebook's saved state
 Both: spin-echo EPI, TE 47 ms, TR 8 s, 128 × 64 matrix, 48 of 64 lines (partial Fourier 0.75),
 ramp sampling, no navigators, one 3 mm slice.
 
