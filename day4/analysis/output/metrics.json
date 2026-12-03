@@ -1,0 +1,16 @@
+{
+ "b_values": "0, 500",
+ "volumes": 2,
+ "object_voxels": 2473,
+ "noise_sigma": 17.499,
+ "noise_sigma_source": "background (Rayleigh)",
+ "snr_b0": 71.73,
+ "ghost_to_signal_b0": 0.019,
+ "snr_b500": 65.27,
+ "ghost_to_signal_b500": 0.0291,
+ "denoising": "none",
+ "adc_definition": "two-point, b = 0 and 500 s/mm2",
+ "adc_median_mm2_s": 4.049787628168823e-05,
+ "adc_iqr_mm2_s": 0.0005882796903786821,
+ "adc_no_fit_fraction": 0.0
+}
