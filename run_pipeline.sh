@@ -24,8 +24,10 @@ if [[ -z "${PHANTOMS:-}" ]]; then
             name=${item%%:*} size=${item##*:}
             if [[ "$(stat -c %s "$PHANTOMS/$name" 2>/dev/null || echo 0)" != "$size" ]]; then
                 t0=$SECONDS
-                curl --fail --silent --show-error --location --retry 3 --retry-delay 5                     "https://zenodo.org/records/24591782/files/${name}?download=1" -o "$PHANTOMS/$name.part"
-                [[ "$(stat -c %s "$PHANTOMS/$name.part")" == "$size" ]]                     || { echo "ERROR: $name did not download completely (expected $size bytes)" >&2; exit 1; }
+                curl --fail --silent --show-error --location --retry 3 --retry-delay 5 \
+                    "https://zenodo.org/records/24591782/files/${name}?download=1" -o "$PHANTOMS/$name.part"
+                [[ "$(stat -c %s "$PHANTOMS/$name.part")" == "$size" ]] \
+                    || { echo "ERROR: $name did not download completely (expected $size bytes)" >&2; exit 1; }
                 mv "$PHANTOMS/$name.part" "$PHANTOMS/$name"
                 echo "downloaded $name ($size bytes, $((SECONDS - t0)) s)"
             fi
