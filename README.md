@@ -80,11 +80,35 @@ IVIM f 0.41.
 
 ![Analysis](docs/5_analysis.png)
 
+## Day 4 · QC and segmentation (hands-on, on the shared scan, outside the pipeline)
+
+The hands-on notebook of day 4, filled in with our answers and two go-further cells: [`day4/qc-segmentation/qc_segmentation_team18.ipynb`](day4/qc-segmentation/qc_segmentation_team18.ipynb)
+(no images of the scan in it; the shared scan is the organisers', so it is not run by `run_pipeline.sh`). The
+rules are fully automatic: the experts' mask is used only to evaluate, never to choose a threshold.
+
+| What | Result |
+|---|---|
+| Volumes flagged by DTIPlayground (tuned) | 4 / 2 / 2 on TE117 / 161 / 205 (volumes 4, 79 dropouts, 58 motion; 20 noise, missed by the tool) |
+| Noisy volume found from the background (new, no false alarm) | volume 20: background sigma 4.37 x its shell, robust z 337; 40 of 40 random seeds caught |
+| `segment` (ranges read off the maps) | 12 086 voxels = 774 ml, one piece; Dice 0.618 against the experts' 625 ml, MSD 6.5 mm, HD95 16.5 mm |
+| `segment_v2` (ranges re-estimated on the scan + MSK, an additional mask) | 711 ml; worst-case stability 0.832 to 0.861; Dice 0.634, MSD 6.0 mm, HD95 15.0 mm (for information) |
+| Stability of `segment` (other MD, no QC, smoothing, parameters) | Dice 0.965 (DTIPlayground MD) and 0.898 (no QC) |
+| What the QC changed | mask 939 to 774 ml, from dropping two intact b1000 volumes (93, 95), not from the faults |
+| MSK instead of MD | 754 ml, Dice 0.649; no diffusion map 1 275 ml, Dice 0.556 |
+
+![Noise outside the body, every volume](docs/day4_noise_qc.png)
+
+Two cautions we measured: the stability check cannot see a stable but wrong mask (a shifted t2 range gives Dice 0.134 and
+still passes), and dipy's MSDKI rounds the b-values to the nearest 100 (b750 becomes 800; use `bmag=0` for a
+low-b protocol).
+
 ## What is where
 
 - `day1` to `day4`: our code for each stage, its output, and the hands-on notebooks we filled in
   (`day1/pulseq/notebooks/level1_beginner_team18.ipynb`, `day3/moco-phantom/moco_phantom_team18.ipynb`,
-  `day3/process-055T/process_data_team18.ipynb`, the last without the images of the shared scan).
+  `day3/process-055T/process_data_team18.ipynb`, the last without the images of the shared scan; day 4:
+  `day4/qc-segmentation/qc_segmentation_team18.ipynb`). Next to each filled notebook is an `.html` page of it,
+  to read in a browser.
 - `day2/simulation/tasks_1_2_simulate.jl`, `task_4_hw_delay.jl` and `day2/reconstruction/recon_team18.py`: the
   day 2 tasks (two phantom configurations × two b-values, a 3 µs hardware delay and its N/2 ghosts).
 - `docs/make_figures.py` draws the figures above from the stages' outputs, after `run_pipeline.sh`.
