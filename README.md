@@ -19,7 +19,7 @@ record, as it does `phantom-utils` (fetal kicks) the first time. Nothing else is
 | 2 Simulation | 2 | [`day2/simulation/simulate_stage.jl`](day2/simulation/simulate_stage.jl) | `raw.mrd` |
 | 3 Reconstruction | 2 | [`day2/reconstruction/recon_stage.py`](day2/reconstruction/recon_stage.py) + [`export_stage.jl`](day2/reconstruction/export_stage.jl) | `dwi.nii.gz` |
 | 4 Post-processing | 3 | [`day3/postprocessing/postprocess_stage.py`](day3/postprocessing/postprocess_stage.py) | `dwi.nii.gz`, motion-corrected |
-| 5 Analysis | 4 | [`day4/analysis/analysis_stage.py`](day4/analysis/analysis_stage.py) | `adc.nii.gz`, `metrics.json` |
+| 5 Analysis | 4 | [`day4/analysis/analysis_stage.py`](day4/analysis/analysis_stage.py) | `adc.nii.gz`, `metrics.json`; with enough b-values the IVIM maps `f.nii.gz`, `dstar.nii.gz`, `d.nii.gz` |
 | Contract check | 5 | [`tests/check_contracts.py`](tests/check_contracts.py) | reads every stage's files back, against `stages/` |
 
 Each stage writes into its own `output/` folder, and can also run on its own (`python3 <stage> [IN [OUT]]`,
@@ -62,7 +62,7 @@ volume's b-value, measured on the written file from its diffusion gradients (Ste
 
 KomaMRI on the organisers' 2D placenta phantom (intervillous space and outer tissue), with the maternal blood
 flow, the mother's breathing and the fetal kicks. The acquisition starts at the peak of the second kick, so the
-two volumes, one TR apart, see the placenta in different places, as in a real scan. One acquisition per k-space
+eight volumes, one TR (8 s) apart, see the placenta in different places, as in a real scan. One acquisition per k-space
 line; `idx.repetition` is the volume and `idx.kspace_encode_step_1` the line.
 
 ![Simulation](docs/2_simulation.png)
@@ -70,10 +70,10 @@ line; `idx.repetition` is the volume and `idx.kspace_encode_step_1` the line.
 ## 3 · Reconstruction
 
 The day 2 reconstruction (Lyu pipeline) on our own echoes: the readout delay and the even–odd phase error are
-fitted on the b = 0 volume by minimum image entropy and applied to both volumes, the ramp samples are regridded
+fitted on the b = 0 volume by minimum image entropy and applied to every volume, the ramp samples are regridded
 onto the Cartesian kx grid, and the partial Fourier is filled with zeros, as the contract asks. Without the fit,
-a 3 µs hardware delay leaves N/2 ghosts at 86 % of the signal; with it, 4 %. At b = 500 the flow jets of the
-spiral arteries go dark: the blood's pseudo-diffusion.
+a 3 µs hardware delay leaves N/2 ghosts at 86 % of the signal; with it, 4 %. As b rises, the flow jets of the
+spiral arteries darken (to 38 % of their b = 0 signal at b = 600, median): the blood's pseudo-diffusion.
 
 ![Reconstruction](docs/3_reconstruction.png)
 
@@ -83,8 +83,9 @@ Motion correction, with the tools of the day 3 hands-on: a rigid shift from the 
 breathing), then TV-L1 optical flow between the filled, smoothed outlines of the placenta (the kicks). Outlines
 rather than intensities, because the diffusion weighting darkens the flow jets, which optical flow on intensities
 takes for motion. Checked against the phantom's true motion
-([`check_moco.py`](day3/postprocessing/check_moco.py)): the b = 500 volume sits 6.41 mm from the b = 0 volume on
-average, 0.69 mm after correction. No denoising: the simulation is noise-free.
+([`check_moco.py`](day3/postprocessing/check_moco.py), which compares the first two volumes, one TR apart): the
+b = 5 volume sits 6.41 mm from the b = 0 volume on average, 0.77 mm after correction (on our earlier two-volume run,
+the b = 500 volume at the same instant: 0.69 mm). No denoising: the simulation is noise-free.
 
 ![Post-processing](docs/4_postprocessing.png)
 
@@ -143,12 +144,12 @@ low-b protocol).
 | 1 Sequence | the stage reads back its k-space, timing and labels, and measures each volume's b-value from its diffusion gradients; `check_contracts.py` checks `bvals` / `bvecs` (unit directions, one per volume) | 8 volumes, 48 lines each, first ADC at 0.037 s, 8.037 s, …, 56.037 s; b from the gradients 0.0, 5.0, …, 600.0 s/mm² |
 | 2 Simulation | every volume holds every line once, `idx.repetition` from 0 | 384 acquisitions = 8 volumes x 48 lines |
 | 3 Reconstruction | N/2 ghosts with and without the fitted readout delay | ghost 86 % to 4 % of the signal |
-| 4 Post-processing | against the phantom's true motion ([`check_moco.py`](day3/postprocessing/check_moco.py)) | 6.41 mm to 0.69 mm |
+| 4 Post-processing | against the phantom's true motion ([`check_moco.py`](day3/postprocessing/check_moco.py)), on the first two volumes | 6.41 mm to 0.77 mm (b = 5; b = 500 on the two-volume run: 0.69 mm) |
 | 5 Analysis | finite, same grid as `dwi.nii.gz`, ADC in mm2/s with NaN where there is no fit; a noise-free phantom gives near-zero tissue ADC, as it should, and IVIM f only where the blood flows | ADC median 1.4e-5 mm2/s; IVIM f 0.40 in the flow jets, 0.002 elsewhere; ghost-to-signal 0.029 at b = 600 |
 | Whole pipeline | `bash run_pipeline.sh` ends with `tests/check_contracts.py --strict`: any file that breaks its stage's contract makes the pipeline exit 1 | 26 checks, all passed |
 
 The filled hands-on notebooks are in the repository, each with an `.html` page next to it
-([day 1 level 1](day1/pulseq/notebooks/level1_beginner_team18.html), [day 3 motion](day3/moco-phantom/moco_phantom_team18.html),
+([day 1 level 1](day1/pulseq/notebooks/level1_beginner_team18.html), [day 1 protocol (TADRED)](day1/placenta_b_optimisation_team18.html), [day 3 motion](day3/moco-phantom/moco_phantom_team18.html),
 [day 3 process](day3/process-055T/process_data_team18.html), [day 3 IVIM](day3/ivim-denoise-fit/ivim_denoise_fit_team18.html),
 [day 4 QC and segmentation](day4/qc-segmentation/qc_segmentation_team18.html)).
 
@@ -167,7 +168,8 @@ the earlier, two-volume run it took 193 s.
 ## What is where
 
 - `day1` to `day4`: our code for each stage, its output, and the hands-on notebooks we filled in
-  (`day1/pulseq/notebooks/level1_beginner_team18.ipynb`, `day3/moco-phantom/moco_phantom_team18.ipynb`,
+  (`day1/pulseq/notebooks/level1_beginner_team18.ipynb`, `day1/placenta_b_optimisation_team18.ipynb` (TADRED, the
+  b-values), `day3/moco-phantom/moco_phantom_team18.ipynb`,
   `day3/process-055T/process_data_team18.ipynb`, `day3/ivim-denoise-fit/ivim_denoise_fit_team18.ipynb`, the last two
   without the images of the shared scan; day 4:
   `day4/qc-segmentation/qc_segmentation_team18.ipynb`). Next to each filled notebook is an `.html` page of it,
