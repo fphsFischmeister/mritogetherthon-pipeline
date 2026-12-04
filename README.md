@@ -89,12 +89,12 @@ rules are fully automatic: the experts' mask is used only to evaluate, never to 
 
 | What | Result |
 |---|---|
-| Volumes flagged by DTIPlayground (tuned) | 4 / 2 / 2 on TE117 / 161 / 205 (volumes 4, 79 dropouts, 58 motion; 20 noise, missed by the tool) |
-| Noisy volume found from the background (new, no false alarm) | volume 20: background sigma 4.37 x its shell, robust z 337; 40 of 40 random seeds caught |
+| Volumes flagged by DTIPlayground | default settings: 3 of the 4 damaged volumes, plus 20 intact ones; tuned: 2 of 4 (4 dropout, 58 motion; missed 79, a dropout, and 20, the noisy volume), plus 6 intact ones (4 / 2 / 2 on TE117 / 161 / 205) |
+| Noisy volume found from the background (new, no false alarm) | volume 20: background sigma 4.37 x its shell, robust z 337; 40 of 40 random seeds caught; with the tuned QC, 3 of the 4 damaged volumes |
 | `segment` (ranges read off the maps) | 12 086 voxels = 774 ml, one piece; Dice 0.618 against the experts' 625 ml, MSD 6.5 mm, HD95 16.5 mm |
 | `segment_v2` (ranges re-estimated on the scan + MSK, an additional mask) | 711 ml; worst-case stability 0.832 to 0.861; Dice 0.634, MSD 6.0 mm, HD95 15.0 mm (for information) |
 | Stability of `segment` (other MD, no QC, smoothing, parameters) | Dice 0.965 (DTIPlayground MD) and 0.898 (no QC) |
-| What the QC changed | mask 939 to 774 ml, from dropping two intact b1000 volumes (93, 95), not from the faults |
+| What the QC changed | mask 939 to 774 ml; dropping the same volumes from the undamaged copy gives the same mask (Dice 1.000), dropping only the intact b1000 volumes 93 and 95 gives 752 ml: the choice of volumes moves the mask, not the faults |
 | MSK instead of MD | 754 ml, Dice 0.649; no diffusion map 1 275 ml, Dice 0.556 |
 
 ![Noise outside the body, every volume](docs/day4_noise_qc.png)
@@ -133,7 +133,8 @@ runner's user and `--entrypoint bash` on the `:latest` image. The first try stop
 
 - `day1` to `day4`: our code for each stage, its output, and the hands-on notebooks we filled in
   (`day1/pulseq/notebooks/level1_beginner_team18.ipynb`, `day3/moco-phantom/moco_phantom_team18.ipynb`,
-  `day3/process-055T/process_data_team18.ipynb`, the last without the images of the shared scan; day 4:
+  `day3/process-055T/process_data_team18.ipynb`, `day3/ivim-denoise-fit/ivim_denoise_fit_team18.ipynb`, the last two
+  without the images of the shared scan; day 4:
   `day4/qc-segmentation/qc_segmentation_team18.ipynb`). Next to each filled notebook is an `.html` page of it,
   to read in a browser.
 - `day2/simulation/tasks_1_2_simulate.jl`, `task_4_hw_delay.jl` and `day2/reconstruction/recon_team18.py`: the
