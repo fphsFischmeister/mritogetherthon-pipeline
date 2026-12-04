@@ -46,6 +46,10 @@ def load_volumes(work, bvals):
     with tempfile.TemporaryDirectory() as tmp:
         subprocess.run(["julia", str(HERE / "export_stage.jl"), str(work), tmp], check=True)
         exports = [read_koma_export(Path(tmp) / f"vol{i}") for i in range(len(bvals))]
+    for g, _, _ in exports:
+        # The exporter's Gx knot times span the whole sequence; over our 64 s of eight volumes, rounding makes a few
+        # of them step back by ~1e-15 s, which epi_recon.gradient_integral rejects. Hold them instead (zero-length steps).
+        g["gx_time_s"] = np.maximum.accumulate(g["gx_time_s"])
     geometry = exports[0][0]
     for i, (g, _, b) in enumerate(exports):
         for key in ("matrix_xy", "fov_m", "ky_idx", "pol"):
