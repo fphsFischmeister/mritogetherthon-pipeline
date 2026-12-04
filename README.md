@@ -25,9 +25,9 @@ record, as it does `phantom-utils` (fetal kicks) the first time. Nothing else is
 Each stage writes into its own `output/` folder, and can also run on its own (`python3 <stage> [IN [OUT]]`,
 `julia <stage> [IN [OUT]]`).
 
-**Runtime**: see "Day 5 · run the way the organisers will" below (713 s and 724 s in two runs on a fresh home folder
-with the phantoms in place, about 630 s of it the simulation of the eight volumes; downloading the phantoms, when
-they are missing, took 193 s in our earlier run; the container peaks at 2.9 to 3.8 GB).
+**Runtime**: see "Day 5 · run the way the organisers will" below (1182 s on a fresh clone of this repository with an
+empty home folder, 456 s of it downloading the phantoms from Zenodo and about 650 s the simulation of the eight
+volumes; 713 s and 724 s with the phantoms already in place; the container peaks at 2.9 to 3.8 GB).
 
 ## 1 · Sequence
 
@@ -157,13 +157,15 @@ The filled hands-on notebooks are in the repository, each with an `.html` page n
 
 We ran `run_pipeline.sh` as the Profile workflow does: a fresh clone, an empty home folder, `sync-material`, the
 runner's user and `--entrypoint bash` on the `:latest` image. The first try stopped at stage 2 (the phantoms were not in
-`~/material`), which is why the script now downloads them. For the eight-volume runs below, Zenodo dropped the
-connection mid-download, so we copied the phantoms into the clone beforehand and the script skipped the download; in
-the earlier, two-volume run it took 193 s.
+`~/material`), which is why the script now downloads them; one of our test downloads then lost its Zenodo
+connection after 45 min, which is why it now retries and resumes a dropped or stalled download. The first row is
+the final check of the submitted code: a fresh clone of this repository's `main` from GitHub, without the phantoms.
+For the other two, we copied the phantoms into the clone beforehand and the script skipped the download.
 
 | Exit status | Wall time | Peak memory | In it |
 |---|---|---|---|
-| 0 | 713 s | 3.8 GB (the container's `memory.peak`) | sequence 7 s, simulation 629 s (eight volumes), reconstruction 30 s, post-processing 4 s, analysis 39 s, contract check 5 s (26 checks passed) |
+| 0 | 1182 s | 3.8 GB (the container's `memory.peak`) | the final check, `main` at e154d6b: phantom download 456 s (Zenodo, about 0.75 MB/s to our machine), sequence 6 s, simulation 649 s, reconstruction 26 s, post-processing 3 s, analysis 40 s, contract check 2 s (26 checks passed) |
+| 0 | 713 s | 3.8 GB | sequence 7 s, simulation 629 s (eight volumes), reconstruction 30 s, post-processing 4 s, analysis 39 s, contract check 5 s (26 checks passed) |
 | 0 | 724 s | 2.9 GB | a second run, with the download fix: sequence 6 s, simulation 642 s, reconstruction 28 s, post-processing 2 s, analysis 43 s, contract check 2 s (26 checks passed; same `metrics.json`) |
 
 ## What is where
