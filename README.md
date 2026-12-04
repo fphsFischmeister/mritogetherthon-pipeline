@@ -9,8 +9,9 @@ built from the hands-on notebooks; none is taken from another team.
 bash run_pipeline.sh          # in the TogetherThon environment, from the repository's root
 ```
 
-It reads the organisers' placenta phantoms from `~/material/data/phantoms` and downloads the organisers'
-`phantom-utils` (fetal kicks) from their Zenodo record the first time. Nothing else is needed.
+It reads the organisers' placenta phantoms from `~/material/data/phantoms`; the organisers' material does not carry
+them, so when they are missing the script downloads them (340 MB, with a size check) from the organisers' Zenodo
+record, as it does `phantom-utils` (fetal kicks) the first time. Nothing else is needed.
 
 | Step | Day | Our code | Writes |
 |---|---|---|---|
@@ -19,13 +20,13 @@ It reads the organisers' placenta phantoms from `~/material/data/phantoms` and d
 | 3 Reconstruction | 2 | [`day2/reconstruction/recon_stage.py`](day2/reconstruction/recon_stage.py) + [`export_stage.jl`](day2/reconstruction/export_stage.jl) | `dwi.nii.gz` |
 | 4 Post-processing | 3 | [`day3/postprocessing/postprocess_stage.py`](day3/postprocessing/postprocess_stage.py) | `dwi.nii.gz`, motion-corrected |
 | 5 Analysis | 4 | [`day4/analysis/analysis_stage.py`](day4/analysis/analysis_stage.py) | `adc.nii.gz`, `metrics.json` |
+| Contract check | 5 | [`tests/check_contracts.py`](tests/check_contracts.py) | reads every stage's files back, against `stages/` |
 
 Each stage writes into its own `output/` folder, and can also run on its own (`python3 <stage> [IN [OUT]]`,
 `julia <stage> [IN [OUT]]`).
 
-**Runtime**, measured in the environment on a fresh clone: 186 s in all (sequence 1 s, simulation 162 s,
-reconstruction 20 s, post-processing 1 s, analysis 1 s); the largest process, the KomaMRI simulation, peaked at
-2.6 GB.
+**Runtime**: see "Day 5 · run the way the organisers will" below (399 s in all on a fresh home folder, of which the
+phantom download is 193 s; the container peaks at 2.4 GB).
 
 ## 1 · Sequence
 
@@ -101,6 +102,32 @@ rules are fully automatic: the experts' mask is used only to evaluate, never to 
 Two cautions we measured: the stability check cannot see a stable but wrong mask (a shifted t2 range gives Dice 0.134 and
 still passes), and dipy's MSDKI rounds the b-values to the nearest 100 (b750 becomes 800; use `bmag=0` for a
 low-b protocol).
+
+## How each stage was checked
+
+| Stage | How we checked it | Number |
+|---|---|---|
+| 1 Sequence | the stage reads back its k-space, timing and labels; `check_contracts.py` checks `bvals` / `bvecs` (unit directions, one per volume) | 2 volumes, 48 lines each, first ADC at 0.037 s and 8.037 s |
+| 2 Simulation | every volume holds every line once, `idx.repetition` from 0 | 96 acquisitions = 2 volumes x 48 lines |
+| 3 Reconstruction | N/2 ghosts with and without the fitted readout delay | ghost 86 % to 4 % of the signal |
+| 4 Post-processing | against the phantom's true motion ([`check_moco.py`](day3/postprocessing/check_moco.py)) | 6.41 mm to 0.69 mm |
+| 5 Analysis | finite, same grid as `dwi.nii.gz`, ADC in mm2/s with NaN where there is no fit; a noise-free phantom gives near-zero tissue ADC, as it should | ADC median 4.0e-5 mm2/s, ghost-to-signal 0.029 at b = 500 |
+| Whole pipeline | `bash run_pipeline.sh` ends with `tests/check_contracts.py --strict`: any file that breaks its stage's contract makes the pipeline exit 1 | 26 checks, all passed |
+
+The filled hands-on notebooks are in the repository, each with an `.html` page next to it
+([day 1 level 1](day1/pulseq/notebooks/level1_beginner_team18.html), [day 3 motion](day3/moco-phantom/moco_phantom_team18.html),
+[day 3 process](day3/process-055T/process_data_team18.html), [day 3 IVIM](day3/ivim-denoise-fit/ivim_denoise_fit_team18.html),
+[day 4 QC and segmentation](day4/qc-segmentation/qc_segmentation_team18.html)).
+
+## Day 5 · run the way the organisers will
+
+We ran `run_pipeline.sh` as the Profile workflow does: a fresh clone, an empty home folder, `sync-material`, the
+runner's user and `--entrypoint bash` on the `:latest` image. The first try stopped at stage 2 (the phantoms were not in
+`~/material`), which is why the script now downloads them.
+
+| Exit status | Wall time | Peak memory | In it |
+|---|---|---|---|
+| 0 | 399 s | 2.4 GB (the container's `memory.peak`) | phantom download 193 s; sequence 3 s, simulation 180 s, reconstruction 18 s, post-processing 2 s, analysis 2 s, contract check 1 s |
 
 ## What is where
 
