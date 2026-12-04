@@ -13,6 +13,27 @@
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
 
+# The organisers' ~/material has no phantoms (sync-material brings only their notebooks): when they are missing,
+# download them from the Zenodo record the simulation stage already uses, with a size check, and hand them over.
+if [[ -z "${PHANTOMS:-}" ]]; then
+    PHANTOMS="$HOME/material/data/phantoms"
+    if [[ ! -s "$PHANTOMS/ivs.phantom" || ! -s "$PHANTOMS/outer.phantom" ]]; then
+        PHANTOMS="$PWD/day2/simulation/phantoms"
+        mkdir -p "$PHANTOMS"
+        for item in ivs.phantom:339486408 outer.phantom:52111; do
+            name=${item%%:*} size=${item##*:}
+            if [[ "$(stat -c %s "$PHANTOMS/$name" 2>/dev/null || echo 0)" != "$size" ]]; then
+                t0=$SECONDS
+                curl --fail --silent --show-error --location --retry 3 --retry-delay 5                     "https://zenodo.org/records/24591782/files/${name}?download=1" -o "$PHANTOMS/$name.part"
+                [[ "$(stat -c %s "$PHANTOMS/$name.part")" == "$size" ]]                     || { echo "ERROR: $name did not download completely (expected $size bytes)" >&2; exit 1; }
+                mv "$PHANTOMS/$name.part" "$PHANTOMS/$name"
+                echo "downloaded $name ($size bytes, $((SECONDS - t0)) s)"
+            fi
+        done
+    fi
+fi
+export PHANTOMS
+
 stage() {
     local name=$1 t0=$SECONDS
     shift

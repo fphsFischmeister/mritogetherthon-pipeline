@@ -4,3 +4,4 @@ __pycache__/
 *.npy
 *.pt
 day2/simulation/phantom-utils/
+day2/simulation/phantoms/
