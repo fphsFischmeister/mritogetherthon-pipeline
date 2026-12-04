@@ -10,6 +10,7 @@
 #   3 reconstruction  day2/reconstruction/output    dwi.nii.gz, bvals, bvecs
 #   4 postprocessing  day3/postprocessing/output    dwi.nii.gz (motion-corrected), bvals, bvecs
 #   5 analysis        day4/analysis/output          adc.nii.gz, metrics.json, adc.png
+# Then tests/check_contracts.py reads every stage's files back and checks them against the stage contracts.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
 
@@ -49,4 +50,5 @@ stage "2 simulation" julia day2/simulation/simulate_stage.jl day1/sequence/outpu
 stage "3 reconstruction" python3 day2/reconstruction/recon_stage.py day2/simulation/output day2/reconstruction/output
 stage "4 postprocessing" python3 day3/postprocessing/postprocess_stage.py day2/reconstruction/output day3/postprocessing/output
 stage "5 analysis" python3 day4/analysis/analysis_stage.py day3/postprocessing/output day4/analysis/output
+stage "contract check" python3 tests/check_contracts.py --strict
 echo "pipeline done in ${SECONDS} s"
