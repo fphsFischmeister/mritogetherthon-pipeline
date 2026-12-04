@@ -25,7 +25,10 @@ if [[ -z "${PHANTOMS:-}" ]]; then
             name=${item%%:*} size=${item##*:}
             if [[ "$(stat -c %s "$PHANTOMS/$name" 2>/dev/null || echo 0)" != "$size" ]]; then
                 t0=$SECONDS
-                curl --fail --silent --show-error --location --retry 3 --retry-delay 5 \
+                # A dropped connection or a stall (under 50 kB/s for a minute) is retried, and the retry resumes
+                # from the bytes already on disk (Zenodo serves byte ranges).
+                curl --fail --silent --show-error --location --retry 5 --retry-all-errors --retry-delay 10 \
+                    --continue-at - --speed-limit 50000 --speed-time 60 \
                     "https://zenodo.org/records/24591782/files/${name}?download=1" -o "$PHANTOMS/$name.part"
                 [[ "$(stat -c %s "$PHANTOMS/$name.part")" == "$size" ]] \
                     || { echo "ERROR: $name did not download completely (expected $size bytes)" >&2; exit 1; }
