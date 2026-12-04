@@ -25,16 +25,36 @@ record, as it does `phantom-utils` (fetal kicks) the first time. Nothing else is
 Each stage writes into its own `output/` folder, and can also run on its own (`python3 <stage> [IN [OUT]]`,
 `julia <stage> [IN [OUT]]`).
 
-**Runtime**: see "Day 5 · run the way the organisers will" below (399 s in all on a fresh home folder, of which the
-phantom download is 193 s; the container peaks at 2.4 GB).
+**Runtime**: see "Day 5 · run the way the organisers will" below (713 s in all on a fresh home folder with the
+phantoms in place, 629 s of it the simulation of the eight volumes; downloading the phantoms, when they are missing,
+took 193 s in our earlier run; the container peaks at 3.8 GB).
 
 ## 1 · Sequence
 
 A spin-echo EPI from our filled-in day 1 level 1 notebook: TE 47 ms, TR 8 s, 128 × 64 matrix with 48 of the
-64 lines (partial Fourier 0.75), ramp sampling, one 3 mm slice; b = 0 and b = 500 s/mm² along x. The stage
-joins the two volumes into one `sequence.seq` and labels every readout with its volume (`REP`) and k-space line
-(`LIN`), so that the simulation writes the counters the contract asks for; it checks the k-space, the timing and
-the labels it wrote.
+64 lines (partial Fourier 0.75), ramp sampling, one 3 mm slice, diffusion along x. **Eight b-values, chosen with
+TADRED** in our filled-in day 1 protocol notebook
+([`day1/placenta_b_optimisation_team18.ipynb`](day1/placenta_b_optimisation_team18.ipynb),
+[page](day1/placenta_b_optimisation_team18.html)):
+
+| b (s/mm²) | 0 | 5, 20, 50, 70 | 200, 250, 600 |
+|---|---|---|---|
+| for | S0; the reference of the reconstruction and the motion correction | the blood signal: IVIM f, D\* | the tissue: D and the ADC |
+
+- **Candidates**: 16 b-values our sequence can play, 0–600 s/mm² (at TE 47 ms the level 1 gradient limit of 90 mT/m
+  reaches 608), taken from the organisers' two placenta protocols (day 3 and day 4 data).
+- **Choice**: TADRED, with the organisers' settings, trained on 5000 simulated placenta voxels (IVIM f 0.05–0.5,
+  D\* 0.01–0.1, D 0.5–3 × 10⁻³ mm²/s, SNR 30), kept 7 of the 15 b > 0; b = 0 is always acquired. The choice meets our
+  analysis stage's IVIM condition (four b-values between 0 and 200, two at or above).
+- **Check**, on 1000 fresh voxels with our analysis stage's own fit: mean IVIM error 0.66 of each parameter's range,
+  against 0.73 for the evenly spaced 0, 5, 100, …, 600, a median of 0.92 for random sets (best 0.68), and 0.48 for all
+  16; the evenly spaced set, with more high b-values, estimates D better (0.35 against 0.46 × 10⁻³ mm²/s).
+
+The b = 0 volume is our b = 0 export; every other volume is our b = 500 export with its two diffusion gradients
+scaled by √(b/500), the level 1 notebook's own rule (same timing, b ∝ G²). The stage joins the eight volumes into
+one `sequence.seq` and labels every readout with its volume (`REP`) and k-space line (`LIN`), so that the
+simulation writes the counters the contract asks for; it checks the k-space, the timing, the labels and each
+volume's b-value, measured on the written file from its diffusion gradients (Stejskal–Tanner).
 
 ![Sequence](docs/1_sequence.png)
 
@@ -70,14 +90,27 @@ average, 0.69 mm after correction. No denoising: the simulation is noise-free.
 
 ## 5 · Analysis
 
-The ADC map and the image quality metrics. With two b-values the ADC is the two-point value; with more, the
-stage fits a mono-exponential over b ≥ 200 s/mm², denoises by a PCA across the b-values, and adds IVIM maps
-(f, D\*, D) when there are at least four b-values below 200. `metrics.json` holds the noise level (from the
-background, or from neighbouring voxels when the background is blank), the SNR and the N/2 ghost-to-signal ratio
-at each b-value, and the ADC's median and spread. The ADC is near zero except in the flow jets: the phantom's
-tissue has no Brownian diffusion, so only the flowing blood loses signal. On the day 3 placenta data (19
-b-values, converted to the contract's format outside this repository) the same stage gives ADC 0.0016 mm²/s and
-IVIM f 0.41.
+The ADC map, the IVIM maps and the image quality metrics. With our eight b-values the stage fits a
+mono-exponential ADC over b ≥ 200 s/mm² (200, 250, 600), tries a PCA denoising across the b-values (it keeps all 8
+components: the simulation is noise-free), and, with four b-values between 0 and 200, fits IVIM maps (f, D\*, D)
+with a segmented fit. `metrics.json` holds the noise level (from the background, or from neighbouring voxels when
+the background is blank), the SNR and the N/2 ghost-to-signal ratio at each b-value, the ADC's median and spread,
+and the IVIM medians.
+
+What the maps mean in this phantom, whose tissue has no Brownian diffusion (object voxels split by their own
+b = 600 / b = 0 signal):
+
+| Voxels | S / S0 at b = 5, 20, 50, 70, 200, 250, 600 (median) | ADC (10⁻³ mm²/s) | IVIM f | IVIM D\* (mm²/s) |
+|---|---|---|---|---|
+| flow jets (S600 / S0 < 0.8): 603, 24 % | 0.93, 0.87, 0.81, 0.75, 0.58, 0.55, 0.38 | 0.71 | 0.40 | 0.046; at a bound of the fit in 43 % |
+| the rest: 1 870 | 1.00 to 1.02 | 0.00 | 0.002 | undefined (f ≈ 0) |
+
+The ADC is near zero in the tissue (median over the object 1.4 × 10⁻⁵ mm²/s), as it should be, and the f map
+shows where the blood flows. D\* and D are not what IVIM means by them here: the jets keep losing signal above
+b = 200 (0.58 to 0.38), from the flowing blood's dephasing rather than from diffusion, so D (0.69 × 10⁻³ mm²/s in
+the jets) measures that dephasing, and the object-wide D\* median in `metrics.json` (0.66) comes from tissue voxels
+whose D\* is undefined. On the day 3 placenta data (19 b-values, converted to the contract's format outside this
+repository) the same stage gives ADC 0.0016 mm²/s and IVIM f 0.41.
 
 ![Analysis](docs/5_analysis.png)
 
@@ -107,11 +140,11 @@ low-b protocol).
 
 | Stage | How we checked it | Number |
 |---|---|---|
-| 1 Sequence | the stage reads back its k-space, timing and labels; `check_contracts.py` checks `bvals` / `bvecs` (unit directions, one per volume) | 2 volumes, 48 lines each, first ADC at 0.037 s and 8.037 s |
-| 2 Simulation | every volume holds every line once, `idx.repetition` from 0 | 96 acquisitions = 2 volumes x 48 lines |
+| 1 Sequence | the stage reads back its k-space, timing and labels, and measures each volume's b-value from its diffusion gradients; `check_contracts.py` checks `bvals` / `bvecs` (unit directions, one per volume) | 8 volumes, 48 lines each, first ADC at 0.037 s, 8.037 s, …, 56.037 s; b from the gradients 0.0, 5.0, …, 600.0 s/mm² |
+| 2 Simulation | every volume holds every line once, `idx.repetition` from 0 | 384 acquisitions = 8 volumes x 48 lines |
 | 3 Reconstruction | N/2 ghosts with and without the fitted readout delay | ghost 86 % to 4 % of the signal |
 | 4 Post-processing | against the phantom's true motion ([`check_moco.py`](day3/postprocessing/check_moco.py)) | 6.41 mm to 0.69 mm |
-| 5 Analysis | finite, same grid as `dwi.nii.gz`, ADC in mm2/s with NaN where there is no fit; a noise-free phantom gives near-zero tissue ADC, as it should | ADC median 4.0e-5 mm2/s, ghost-to-signal 0.029 at b = 500 |
+| 5 Analysis | finite, same grid as `dwi.nii.gz`, ADC in mm2/s with NaN where there is no fit; a noise-free phantom gives near-zero tissue ADC, as it should, and IVIM f only where the blood flows | ADC median 1.4e-5 mm2/s; IVIM f 0.40 in the flow jets, 0.002 elsewhere; ghost-to-signal 0.029 at b = 600 |
 | Whole pipeline | `bash run_pipeline.sh` ends with `tests/check_contracts.py --strict`: any file that breaks its stage's contract makes the pipeline exit 1 | 26 checks, all passed |
 
 The filled hands-on notebooks are in the repository, each with an `.html` page next to it
@@ -123,11 +156,13 @@ The filled hands-on notebooks are in the repository, each with an `.html` page n
 
 We ran `run_pipeline.sh` as the Profile workflow does: a fresh clone, an empty home folder, `sync-material`, the
 runner's user and `--entrypoint bash` on the `:latest` image. The first try stopped at stage 2 (the phantoms were not in
-`~/material`), which is why the script now downloads them.
+`~/material`), which is why the script now downloads them. For the eight-volume run below, Zenodo dropped the
+connection mid-download, so we copied the phantoms into the clone beforehand and the script skipped the download; in
+the earlier, two-volume run it took 193 s.
 
 | Exit status | Wall time | Peak memory | In it |
 |---|---|---|---|
-| 0 | 399 s | 2.4 GB (the container's `memory.peak`) | phantom download 193 s; sequence 3 s, simulation 180 s, reconstruction 18 s, post-processing 2 s, analysis 2 s, contract check 1 s |
+| 0 | 713 s | 3.8 GB (the container's `memory.peak`) | sequence 7 s, simulation 629 s (eight volumes), reconstruction 30 s, post-processing 4 s, analysis 39 s, contract check 5 s (26 checks passed) |
 
 ## What is where
 
@@ -146,4 +181,6 @@ runner's user and `--entrypoint bash` on the `:latest` image. The first try stop
 - The phantom has no Brownian diffusion, so the ADC of the tissue is near zero; a tissue diffusivity in the
   phantom would give a realistic one.
 - The simulation is noise-free: `noise_sigma` measures the reconstruction's background, not thermal noise.
-- Two b-values give a two-point ADC; IVIM needs more low b-values (the analysis code handles them).
+- TADRED chose the eight b-values for a placenta-like IVIM model with noise (SNR 30); the phantom has neither
+  Brownian diffusion nor noise, so in it the IVIM maps mean little beyond f marking the flow jets. The choice among
+  neighbouring b-values is not unique: with twice the training voxels TADRED changes 2 of the 7.
